@@ -1,4 +1,4 @@
-# Freeside OS: The Declarative Linux Architecture
+# Freeside OS
 
 Freeside OS is an independent, stateless, and immutable Linux distribution engineered for predictability, zero-maintenance overhead, and strict POSIX compliance.
 
