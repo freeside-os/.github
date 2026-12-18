@@ -1,0 +1,53 @@
+name: Safe Settings
+
+on:
+  schedule:
+    - cron: '17 */4 * * *'
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply settings instead of a dry run
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: safe-settings-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out admin repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check out Safe Settings 3.0.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: github-community-projects/safe-settings
+          ref: 117ffcfb4a651bc2c6cda12a8021f7960b323fdb # 3.0.2
+          path: .safe-settings-code
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Install Safe Settings dependencies
+        run: npm ci
+        working-directory: .safe-settings-code
+      - name: Sync settings
+        working-directory: .safe-settings-code
+        env:
+          GH_ORG: freeside-os
+          ADMIN_REPO: .github
+          DEPLOYMENT_CONFIG_FILE: ${{ github.workspace }}/safe-settings/deployment-settings.yml
+          APP_ID: ${{ vars.SAFE_SETTINGS_APP_ID }}
+          PRIVATE_KEY: ${{ secrets.SAFE_SETTINGS_PRIVATE_KEY }}
+          FULL_SYNC_NOP: ${{ !((github.event_name == 'workflow_dispatch' && inputs.apply) || (github.event_name == 'schedule' && vars.SAFE_SETTINGS_SCHEDULED_APPLY == 'true')) }}
+        run: |
+          if [ -z "$APP_ID" ] || [ -z "$PRIVATE_KEY" ]; then
+            echo '::error::Configure SAFE_SETTINGS_APP_ID and SAFE_SETTINGS_PRIVATE_KEY before syncing.'
+            exit 1
+          fi
+          echo "Dry run: $FULL_SYNC_NOP"
+          npm run full-sync

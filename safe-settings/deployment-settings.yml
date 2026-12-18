@@ -1,0 +1,7 @@
+restrictedRepos:
+  include:
+    - straylight
+    - packages
+    - fstools
+    - installer
+    - wintermute
