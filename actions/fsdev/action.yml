@@ -1,0 +1,41 @@
+name: "Run fsdev"
+description: "Set up uv and run fsdev lint/test/ci against the checked-out Freeside repository"
+
+inputs:
+  command:
+    description: "fsdev command to run (ci, lint, test)"
+    required: false
+    default: "ci"
+  args:
+    description: "Extra arguments passed to fsdev"
+    required: false
+    default: ""
+  fsdev-ref:
+    description: "Git ref of freeside-os/freeside to install fsdev from"
+    required: false
+    default: "main"
+  python-version:
+    description: "Python version for uv"
+    required: false
+    default: "3.12"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install uv
+      uses: astral-sh/setup-uv@v5
+      with:
+        enable-cache: true
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Run fsdev ${{ inputs.command }}
+      shell: bash
+      env:
+        FSDEV_NON_INTERACTIVE: "1"
+      run: |
+        uvx --from "git+https://github.com/freeside-os/freeside.git@${{ inputs.fsdev-ref }}#subdirectory=tools/fsdev" \
+          fsdev ${{ inputs.command }} --path . ${{ inputs.args }}
