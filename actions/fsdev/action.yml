@@ -28,14 +28,33 @@ runs:
         enable-cache: true
 
     - name: Set up Python
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.4.0
       with:
         python-version: ${{ inputs.python-version }}
 
-    - name: Run fsdev ${{ inputs.command }}
+    - name: Run fsdev
       shell: bash
       env:
         FSDEV_NON_INTERACTIVE: "1"
+        FSDEV_COMMAND: ${{ inputs.command }}
+        FSDEV_ARGS: ${{ inputs.args }}
+        FSDEV_REF: ${{ inputs.fsdev-ref }}
       run: |
-        uvx --from "git+https://github.com/freeside-os/freeside.git@${{ inputs.fsdev-ref }}#subdirectory=fsdev" \
-          fsdev ${{ inputs.command }} --path . ${{ inputs.args }}
+        set -euo pipefail
+        case "${FSDEV_COMMAND}" in
+          ci|lint|test) ;;
+          *)
+            echo "Error: Unsupported fsdev command '${FSDEV_COMMAND}' (allowed: ci, lint, test)" >&2
+            exit 1
+            ;;
+        esac
+        if [[ ! "${FSDEV_REF}" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+          echo "Error: Invalid fsdev-ref '${FSDEV_REF}'" >&2
+          exit 1
+        fi
+        extra_args=()
+        if [ -n "${FSDEV_ARGS}" ]; then
+          read -r -a extra_args <<< "${FSDEV_ARGS}"
+        fi
+        uvx --from "git+https://github.com/freeside-os/freeside.git@${FSDEV_REF}#subdirectory=fsdev" \
+          fsdev "${FSDEV_COMMAND}" --path . "${extra_args[@]}"
