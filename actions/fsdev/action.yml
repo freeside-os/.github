@@ -37,5 +37,5 @@ runs:
       env:
         FSDEV_NON_INTERACTIVE: "1"
       run: |
-        uvx --from "git+https://github.com/freeside-os/freeside.git@${{ inputs.fsdev-ref }}#subdirectory=tools/fsdev" \
+        uvx --from "git+https://github.com/freeside-os/freeside.git@${{ inputs.fsdev-ref }}#subdirectory=fsdev" \
           fsdev ${{ inputs.command }} --path . ${{ inputs.args }}
