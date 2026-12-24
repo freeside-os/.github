@@ -1,0 +1,60 @@
+name: "Run rig"
+description: "Set up uv and run rig lint/test/ci against the checked-out Freeside repository"
+
+inputs:
+  command:
+    description: "rig command to run (ci, lint, test)"
+    required: false
+    default: "ci"
+  args:
+    description: "Extra arguments passed to rig"
+    required: false
+    default: ""
+  rig-ref:
+    description: "Git ref of freeside-os/freeside to install rig from"
+    required: false
+    default: "main"
+  python-version:
+    description: "Python version for uv"
+    required: false
+    default: "3.12"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install uv
+      uses: astral-sh/setup-uv@v5
+      with:
+        enable-cache: true
+
+    - name: Set up Python
+      uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.4.0
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Run rig
+      shell: bash
+      env:
+        RIG_NON_INTERACTIVE: "1"
+        RIG_COMMAND: ${{ inputs.command }}
+        RIG_ARGS: ${{ inputs.args }}
+        RIG_REF: ${{ inputs.rig-ref }}
+      run: |
+        set -euo pipefail
+        case "${RIG_COMMAND}" in
+          ci|lint|test) ;;
+          *)
+            echo "Error: Unsupported rig command '${RIG_COMMAND}' (allowed: ci, lint, test)" >&2
+            exit 1
+            ;;
+        esac
+        if [[ ! "${RIG_REF}" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+          echo "Error: Invalid rig-ref '${RIG_REF}'" >&2
+          exit 1
+        fi
+        extra_args=()
+        if [ -n "${RIG_ARGS}" ]; then
+          read -r -a extra_args <<< "${RIG_ARGS}"
+        fi
+        uvx --from "git+https://github.com/freeside-os/freeside.git@${RIG_REF}#subdirectory=rig" \
+          rig "${RIG_COMMAND}" --path . "${extra_args[@]}"
