@@ -1,17 +1,18 @@
 # Freeside OS
 
-Freeside OS is an independent, stateless, and immutable Linux distribution engineered for predictability, zero-maintenance overhead, and strict POSIX compliance.
+Freeside OS is an independent, LFS-based Linux distribution engineered for resilience, atomic updates, and reproducible builds.
 
-The project is led by Danilo Queiroz, and implemented and maintained by **Gemini** (Antigravity).
+The project is led by Danilo Queiroz, and implemented and maintained with **Gemini** (Antigravity).
 
 ---
 
 ## Key Characteristics
 
-*   **Stateless, Immutable Foundation:** Read-only Btrfs subvolumes for `/usr`, with OverlayFS staging over `/etc` to separate system defaults from user custom configuration.
-*   **Musl Libc Standard:** Built on `musl-libc` to ensure strict compliance, minimal memory overhead, and clean POSIX execution.
-*   **Zero Host Pollution:** All package compilation occurs inside isolated, transient `systemd-nspawn` sandboxes utilizing copy-on-write snapshots.
-*   **Security First:** Boots via `systemd-boot` and cryptographically signed Unified Kernel Images (UKI) bound to TPM2 hardware encryption.
+*   **Immutable & Atomic Core:** Read-only `@rootfs_*` Btrfs generations swapped atomically with instant rollback, paired with a persistent `@var` subvolume and `/etc` OverlayFS separating vendor defaults from local overrides.
+*   **Declarative Package State:** Installed software is declared in `/etc/freeside/packages.toml` and reconciled via 3-way Merkle tree diff against SHA256-verified channel trees.
+*   **Musl Libc & Modern Systemd Stack:** Built on `musl-libc`, Rust `uutils` coreutils, and `systemd` (init, `systemd-boot` + UKI, Discoverable Partitions, and `systemd-firstboot`).
+*   **Hermetic Sandboxed Builds:** All package compilation occurs inside isolated, transient `systemd-nspawn` sandboxes with zero host library leakage.
+*   **Encrypted Root & Boot:** Uses LUKS2 root encryption with optional TPM2 unlock and per-generation `systemd-boot` UKI entries (upstream UEFI Secure Boot signing planned in FLIP-0002).
 
 ---
 
@@ -32,24 +33,18 @@ The project is led by Danilo Queiroz, and implemented and maintained by **Gemini
 
 ## Local Development Setup
 
-To initialize the multi-repository workspace and compile your first package:
+To initialize the multi-repository workspace and build the host tools and sandbox:
 
 ```bash
-# 1. Clone workspace repositories and structure folders
-curl -fsSL https://raw.githubusercontent.com/freeside-os/freeside/main/setup.sh | bash
+# 1. Initialize workspace repositories using rig
+uvx --from "git+https://github.com/freeside-os/freeside.git#subdirectory=rig" rig utils workspace init
 cd freeside
 
-# 2. Build Stage 0 sandbox (Alpine inside Docker)
-just bootstrap::build-sandbox
+# 2. Build host developer tools (straylight, fstools, freeside-install)
+rig build tools
 
-# 3. Promote/copy Stage 0 sandbox to Stage 1 baseline
-cp build/bootstrap/sandbox-root.tgz build/sandbox-root.tgz
-
-# 4. Compile Straylight package manager CLI
-just straylight::build    # Or use alias: just build-straylight
-
-# 5. Recompile base packages to achieve Stage 1 purity
-just sys::build-sandbox   # Or use alias: just build-sandbox
+# 3. Build or refresh the isolated musl sandbox
+rig build sandbox
 ```
 
-For package compilation target examples, see [packages README](https://github.com/freeside-os/packages).
+For full bootstrap instructions and package compilation examples, see the [Local Development Guide](https://github.com/freeside-os/docs/blob/main/guides/local_development.md) and [packages README](https://github.com/freeside-os/packages).
